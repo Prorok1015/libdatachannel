@@ -44,6 +44,7 @@ public:
 	~SctpTransport();
 
 	void onBufferedAmount(amount_callback callback);
+	void onWritable(std::function<void()> callback);
 
 	void start() override;
 	void stop() override;
@@ -59,6 +60,8 @@ public:
 	size_t bytesSent();
 	size_t bytesReceived();
 	optional<std::chrono::milliseconds> rtt();
+	optional<size_t> congestionWindow();
+	optional<size_t> outputQueueSize(); // queued and unacknowledged bytes
 
 private:
 	// Order seems wrong but these are the actual values
@@ -110,6 +113,7 @@ private:
 	bool mSendShutdown = false;
 	std::map<uint16_t, size_t> mBufferedAmount;
 	amount_callback mBufferedAmountCallback;
+	synchronized_callback<> mWritableCallback;
 
 	std::mutex mWriteMutex;
 	std::condition_variable mWrittenCondition;

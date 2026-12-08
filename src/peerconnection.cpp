@@ -387,6 +387,10 @@ void PeerConnection::onSignalingStateChange(std::function<void(SignalingState st
 	impl()->signalingStateChangeCallback = callback;
 }
 
+void PeerConnection::onSctpWritable(std::function<void()> callback) {
+	impl()->sctpWritableCallback = callback;
+}
+
 void PeerConnection::resetCallbacks() { impl()->resetCallbacks(); }
 
 bool PeerConnection::getSelectedCandidatePair(Candidate *local, Candidate *remote) {
@@ -412,6 +416,16 @@ size_t PeerConnection::bytesReceived() {
 optional<std::chrono::milliseconds> PeerConnection::rtt() {
 	auto sctpTransport = impl()->getSctpTransport();
 	return sctpTransport ? sctpTransport->rtt() : nullopt;
+}
+
+optional<size_t> PeerConnection::sctpCongestionWindow() {
+	auto sctpTransport = impl()->getSctpTransport();
+	return sctpTransport ? sctpTransport->congestionWindow() : nullopt;
+}
+
+optional<size_t> PeerConnection::sctpBufferedAmount() {
+	auto sctpTransport = impl()->getSctpTransport();
+	return sctpTransport ? sctpTransport->outputQueueSize() : nullopt;
 }
 
 CertificateFingerprint PeerConnection::remoteFingerprint() {

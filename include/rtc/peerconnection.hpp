@@ -121,6 +121,7 @@ public:
 	void onIceStateChange(std::function<void(IceState state)> callback);
 	void onGatheringStateChange(std::function<void(GatheringState state)> callback);
 	void onSignalingStateChange(std::function<void(SignalingState state)> callback);
+	void onSctpWritable(std::function<void()> callback);
 
 	void resetCallbacks();
 	CertificateFingerprint remoteFingerprint();
@@ -130,6 +131,8 @@ public:
 	size_t bytesSent();
 	size_t bytesReceived();
 	optional<std::chrono::milliseconds> rtt();
+	optional<size_t> sctpCongestionWindow();
+	optional<size_t> sctpBufferedAmount();
 };
 
 RTC_CPP_EXPORT std::ostream &operator<<(std::ostream &out, PeerConnection::State state);

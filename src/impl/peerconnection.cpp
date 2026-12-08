@@ -358,6 +358,8 @@ shared_ptr<SctpTransport> PeerConnection::initSctpTransport() {
 				    });
 		    });
 
+		transport->onWritable(weak_bind(&PeerConnection::forwardSctpWritable, this));
+
 		return emplaceTransport(this, &mSctpTransport, std::move(transport));
 
 	} catch (const std::exception &e) {
@@ -401,6 +403,7 @@ void PeerConnection::closeTransports() {
 	if (sctp) {
 		sctp->onRecv(nullptr);
 		sctp->onBufferedAmount(nullptr);
+		sctp->onWritable(nullptr);
 	}
 
 	using array = std::array<shared_ptr<Transport>, 3>;
@@ -696,6 +699,14 @@ void PeerConnection::forwardBufferedAmount(uint16_t stream, size_t amount) {
 	[[maybe_unused]] auto [channel, found] = findDataChannel(stream);
 	if (channel)
 		channel->triggerBufferedAmount(amount);
+}
+
+void PeerConnection::forwardSctpWritable() {
+	try {
+		sctpWritableCallback();
+	} catch (const std::exception &e) {
+		PLOG_WARNING << "Uncaught exception in callback: " << e.what();
+	}
 }
 
 shared_ptr<DataChannel> PeerConnection::emplaceDataChannel(string label, DataChannelInit init) {
@@ -1455,6 +1466,7 @@ void PeerConnection::resetCallbacks() {
 	gatheringStateChangeCallback = nullptr;
 	signalingStateChangeCallback = nullptr;
 	trackCallback = nullptr;
+	sctpWritableCallback = nullptr;
 }
 
 CertificateFingerprint PeerConnection::remoteFingerprint() {

@@ -331,6 +331,10 @@ SctpTransport::~SctpTransport() {
 	Instances->erase(this);
 }
 
+void SctpTransport::onWritable(std::function<void()> callback) {
+	mWritableCallback = std::move(callback);
+}
+
 void SctpTransport::onBufferedAmount(amount_callback callback) {
 	mBufferedAmountCallback = std::move(callback);
 }
@@ -540,13 +544,17 @@ void SctpTransport::doRecv() {
 }
 
 void SctpTransport::doFlush() {
-	std::lock_guard lock(mSendMutex);
-	--mPendingFlushCount;
-	try {
-		trySendQueue();
-	} catch (const std::exception &e) {
-		PLOG_WARNING << e.what();
+	{
+		std::lock_guard lock(mSendMutex);
+		--mPendingFlushCount;
+		try {
+			trySendQueue();
+		} catch (const std::exception &e) {
+			PLOG_WARNING << e.what();
+		}
 	}
+	// Called without mSendMutex so that the callback may send
+	mWritableCallback();
 }
 
 void SctpTransport::enqueueRecv() {
@@ -962,6 +970,30 @@ optional<milliseconds> SctpTransport::rtt() {
 		return nullopt;
 
 	return milliseconds(status.sstat_primary.spinfo_srtt);
+}
+
+optional<size_t> SctpTransport::congestionWindow() {
+	if (state() != State::Connected)
+		return nullopt;
+
+	struct sctp_status status = {};
+	socklen_t len = sizeof(status);
+	if (usrsctp_getsockopt(mSock, IPPROTO_SCTP, SCTP_STATUS, &status, &len))
+		return nullopt;
+
+	return size_t(status.sstat_primary.spinfo_cwnd);
+}
+
+optional<size_t> SctpTransport::outputQueueSize() {
+	if (state() != State::Connected)
+		return nullopt;
+
+	struct sctp_sockstat sockstat = {};
+	socklen_t len = sizeof(sockstat);
+	if (usrsctp_getsockopt(mSock, IPPROTO_SCTP, SCTP_GET_SNDBUF_USE, &sockstat, &len))
+		return nullopt;
+
+	return size_t(sockstat.ss_total_sndbuf);
 }
 
 void SctpTransport::UpcallCallback(struct socket *, void *arg, int /* flags */) {
