@@ -48,6 +48,16 @@
 #endif
 */
 
+// usrsctp implements SCTP_GET_SNDBUF_USE but its public header does not declare it
+#ifndef SCTP_GET_SNDBUF_USE
+#define SCTP_GET_SNDBUF_USE 0x00001101
+struct sctp_sockstat {
+	sctp_assoc_t ss_assoc_id;
+	uint32_t ss_total_sndbuf;
+	uint32_t ss_total_recv_buf;
+};
+#endif
+
 using namespace std::chrono_literals;
 using namespace std::chrono;
 
